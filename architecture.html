@@ -1,0 +1,951 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore the tensor flow, model configurations, and two-stage training of FunDiff for Burgers reconstruction.">
+  <title>FunDiff Architecture · Burgers Reconstruction</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #182629;
+      --muted: #4c6164;
+      --paper: #f5f5ee;
+      --surface: #fffef9;
+      --line: #cdd7d0;
+      --dark: #142b2d;
+      --dark-raised: #203839;
+      --dark-line: #466264;
+      --light: #f6f7ed;
+      --light-muted: #c1d1cb;
+      --mint: #aee8d0;
+      --accent: #08634e;
+      --orange: #ffd4a6;
+      --purple: #ddd8ff;
+      --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --serif: Georgia, "Times New Roman", serif;
+      --math-font: "STIX Two Math", "Cambria Math", math;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-padding-top: 2rem; }
+    body { margin: 0; background: var(--paper); color: var(--ink); font: 1rem/1.6 var(--sans); }
+    a { color: var(--accent); text-underline-offset: 0.2em; }
+    a:hover { text-decoration-thickness: 0.12em; }
+    :focus-visible { outline: 3px solid #b45c19; outline-offset: 4px; }
+    h1, h2, h3, p, figure { margin: 0; }
+    h1, h2 { font-family: var(--serif); font-weight: 400; letter-spacing: -0.045em; }
+    h1 { font-size: clamp(3rem, 7vw, 6.5rem); line-height: 0.98; }
+    h2 { font-size: clamp(2.25rem, 4.4vw, 3.6rem); line-height: 1.07; }
+    h3 { font-size: 1.12rem; line-height: 1.3; }
+    code, .shape { font: 0.88em/1.5 var(--mono); }
+    code { overflow-wrap: anywhere; }
+    pre { margin: 0; padding: 1.25rem; overflow: auto; border-radius: 0.55rem; background: var(--dark); color: var(--light); }
+    pre code { overflow-wrap: normal; }
+    math, var { font-family: var(--math-font); }
+    .shell { width: min(100% - 3rem, 76rem); margin-inline: auto; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .skip { position: absolute; inset: 0 auto auto 1rem; padding: 0.6rem; background: var(--surface); transform: translateY(-110%); }
+    .skip:focus { transform: translateY(0); }
+
+    .topbar { border-bottom: 1px solid var(--line); }
+    .topbar .shell { display: flex; justify-content: space-between; align-items: center; gap: 0.75rem 2rem; flex-wrap: wrap; padding-block: 0.9rem; }
+    .wordmark { color: var(--ink); font: 700 1.05rem var(--mono); text-decoration: none; }
+    nav { display: flex; flex-wrap: wrap; gap: 0.4rem 1.4rem; }
+    nav a { font-size: 0.9rem; color: var(--muted); text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    .hero { display: grid; grid-template-columns: 1.35fr 1fr; align-items: end; gap: 1.5rem 3rem; padding-block: clamp(1.8rem, 3.4vw, 3.15rem) clamp(1.6rem, 3vw, 2.6rem); }
+    .hero p { color: var(--muted); font-size: clamp(1rem, 1.55vw, 1.16rem); max-width: 38ch; }
+
+    .explorer { background: var(--dark); border-radius: 0.9rem; color: var(--light); padding: clamp(1rem, 3.4vw, 2.6rem); }
+    .explorer :focus-visible { outline-color: var(--orange); }
+    .explorer-header { display: flex; justify-content: space-between; align-items: end; gap: 1.35rem 2rem; flex-wrap: wrap; }
+    .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 0.8rem 1.15rem; }
+    fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
+    legend, .control-label { color: var(--light-muted); font-size: 0.82rem; padding: 0; margin-bottom: 0.3rem; display: block; }
+    .choices { display: inline-flex; background: #102324; border: 1px solid var(--dark-line); border-radius: 0.45rem; padding: 0.18rem; gap: 0.16rem; }
+    .choices label { display: block; position: relative; cursor: pointer; }
+    .choices span { display: block; text-align: center; min-width: 2.2rem; padding: 0.32rem 0.52rem; border-radius: 0.26rem; font: 0.81rem/1.45 var(--mono); }
+    .choices input:checked + span { background: var(--mint); color: var(--dark); }
+    .choices input:focus-visible + span { outline: 2px solid var(--orange); outline-offset: 2px; }
+    select { min-height: 2.25rem; background: #102324; border: 1px solid var(--dark-line); border-radius: 0.45rem; color: var(--light); padding: 0.28rem 0.4rem; font: 0.82rem var(--mono); }
+    .flow-toolbar { margin-top: 1.25rem; padding-block: 0.75rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.65rem 1rem; border-block: 1px solid var(--dark-line); }
+    .flow-toolbar + .flow-toolbar { margin-top: 0; border-top: 0; }
+    .flow-toolbar .toolbar-label { color: var(--light-muted); font-size: 0.78rem; margin-inline-end: 0.2rem; }
+    .view-switch, .playback { display: flex; align-items: center; flex-wrap: wrap; gap: 0.32rem; }
+    .flow-toolbar button { appearance: none; border: 1px solid var(--dark-line); border-radius: 0.4rem; background: var(--dark-raised); color: var(--light); cursor: pointer; font: inherit; font-size: 0.84rem; padding: 0.38rem 0.65rem; }
+    .flow-toolbar button:hover:not(:disabled) { border-color: var(--mint); }
+    .flow-toolbar button[aria-pressed="true"] { color: var(--dark); background: var(--mint); border-color: var(--mint); }
+    .flow-toolbar button:disabled { color: var(--light-muted); opacity: 0.55; cursor: default; }
+    .step-count { font: 0.76rem var(--mono); color: var(--light-muted); padding-inline: 0.3rem; white-space: nowrap; }
+    .flow-layout { display: grid; grid-template-columns: minmax(0, 2.55fr) minmax(0, 1fr); gap: clamp(1rem, 2.6vw, 2.2rem); padding-top: 1.15rem; }
+    .graph { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.64rem clamp(0.85rem, 2vw, 1.7rem); align-content: start; isolation: isolate; min-width: 0; }
+    .graph::before { position: absolute; inset: -0.48rem; z-index: -1; content: ""; pointer-events: none; background: radial-gradient(circle, #436264 0.65px, transparent 0.8px) 0 0 / 14px 14px; opacity: 0.56; }
+    .graph-edges { pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; }
+    .tensor-node { position: relative; grid-area: var(--row) / var(--column); z-index: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.22rem; min-width: 0; min-height: 3.7rem; padding: 0.45rem 0.56rem; border: 1px solid var(--dark-line); border-left: 3px solid var(--signal); border-radius: 0.42rem; background: var(--dark-raised); color: var(--light); text-align: left; cursor: pointer; font: inherit; font-size: 0.79rem; font-weight: 650; line-height: 1.32; overflow-wrap: anywhere; }
+    .tensor-node .shape { color: var(--signal); font-size: 0.72rem; }
+    .tensor-node:hover, .tensor-node[aria-pressed="true"] { border-color: var(--signal); }
+    .tensor-node[aria-pressed="true"] { background: color-mix(in srgb, var(--signal) 15%, var(--dark)); box-shadow: 0 0 0 1px var(--signal); }
+    .tensor-node[data-related] { background: color-mix(in srgb, var(--signal) 9%, var(--dark-raised)); }
+    [data-kind="field"] { --signal: var(--orange); }
+    [data-kind="latent"] { --signal: var(--mint); }
+    [data-kind="coordinate"] { --signal: var(--purple); }
+    [data-kind="scalar"] { --signal: #bce6fa; }
+    .tensor-inspector { align-self: start; min-width: 0; padding: 0.9rem; border: 1px solid var(--dark-line); border-radius: 0.55rem; background: #102324; }
+    .inspector-label { color: var(--light-muted); font-size: 0.76rem; margin-bottom: 0.42rem; }
+    .tensor-inspector h3 { font-size: 1.04rem; overflow-wrap: anywhere; }
+    .tensor-preview { display: grid; grid-template-columns: repeat(var(--cells), 1fr); gap: 3px; width: min(100%, 11rem); margin-block: 0.7rem 0.3rem; }
+    .tensor-preview i { height: clamp(0.28rem, 0.85vw, 0.67rem); border-radius: 1px; background: color-mix(in srgb, var(--signal) 64%, var(--dark-raised)); }
+    .tensor-preview i:nth-child(3n) { background: color-mix(in srgb, var(--signal) 40%, var(--dark-raised)); }
+    .inspect-shape { color: var(--signal); display: block; }
+    .inspect-detail { color: var(--light-muted); font-size: 0.83rem; margin-top: 0.6rem; }
+    .inspect-inputs { list-style: none; padding: 0; margin: 0.65rem 0 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+    .inspect-inputs[hidden] { display: none; }
+    .inspect-inputs li { border: 1px solid var(--dark-line); padding: 0.12rem 0.36rem; border-radius: 0.25rem; font-size: 0.73rem; }
+    .flow-legend { display: flex; flex-wrap: wrap; gap: 0.25rem 0.95rem; list-style: none; margin: 0.8rem 0 0; padding: 0; color: var(--light-muted); font-size: 0.76rem; }
+    .flow-legend li::before { content: ""; display: inline-block; width: 0.49rem; height: 0.49rem; background: var(--signal); border-radius: 2px; margin-inline-end: 0.32rem; vertical-align: 0.03rem; }
+    .explorer figcaption { margin-top: 1.1rem; color: var(--light-muted); font-size: 0.86rem; }
+
+    .section { padding-block: clamp(2.5rem, 5.8vw, 4.8rem); border-bottom: 1px solid var(--line); }
+    .section-heading { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem 2rem; align-items: end; margin-bottom: 1.5rem; }
+    .section-heading p { color: var(--muted); max-width: 55ch; }
+    .panels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .panel { min-width: 0; padding: clamp(1rem, 2.8vw, 1.65rem); background: var(--surface); border: 1px solid var(--line); border-radius: 0.55rem; }
+    .panel > * + *, .prose > * + * { margin-top: 0.8rem; }
+    .panel p, .prose p { max-width: 76ch; }
+    .steps { padding-left: 1.35rem; margin-bottom: 0; }
+    .steps li { padding-left: 0.3rem; }
+    .steps li + li { margin-top: 0.7rem; }
+    .equation { display: grid; gap: 0.6rem; padding: 0.85rem 0.65rem; border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 0.35rem; background: #edf4ee; overflow-x: auto; }
+    .equation math { font-size: clamp(1.02rem, 1.5vw, 1.23rem); }
+    .section > .equation, .training .equation { margin-block: 0.85rem; }
+    .support { margin-top: 1.15rem; color: var(--muted); }
+    .sources { margin-top: 1rem; color: var(--muted); font-size: 0.84rem; }
+    .sources a + a { margin-left: 0.55rem; }
+    .read-map { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 0.85rem; margin-block: 0.85rem 0; }
+    .read-map dt { font: 0.85rem/1.73 var(--mono); color: var(--accent); }
+    .read-map dd { margin: 0; }
+    .training { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+    .training > li { display: grid; grid-template-columns: minmax(9rem, 1fr) 3fr; gap: 0.8rem 1.5rem; padding: 1.2rem 0; border-top: 1px solid var(--line); }
+    .training > li:last-child { padding-bottom: 0; }
+    .training p + p { margin-top: 0.65rem; }
+    .training-pipeline { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; list-style: none; padding: 0; margin: 0 0 0.85rem; }
+    .training-pipeline li { position: relative; padding: 0.65rem; background: #ebf1e9; border-left: 2px solid var(--accent); font-size: 0.88rem; line-height: 1.4; }
+    .training-pipeline li:not(:last-child)::after { content: "→" / ""; position: absolute; inset: calc(50% - 0.6rem) auto auto calc(100% + 0.19rem); color: var(--accent); }
+    .training-pipeline .shape { display: block; margin-top: 0.28rem; color: var(--accent); }
+    .table-wrap { overflow-x: auto; margin-top: 0.85rem; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.92rem; }
+    caption { text-align: left; font-weight: 650; padding-bottom: 0.4rem; }
+    th, td { border-bottom: 1px solid var(--line); padding: 0.58rem 0.75rem; vertical-align: top; }
+    thead th { color: var(--accent); background: #ebf1e9; }
+    tbody th { font-weight: 600; }
+    .config-table { font-variant-numeric: tabular-nums; }
+    .baseline-table tbody th { min-width: 6.6rem; }
+    .run-note { margin-top: 1rem; }
+    footer { padding-block: 1.4rem 2.1rem; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; font-size: 0.88rem; }
+
+    @media (max-width: 47rem) {
+      .shell { width: min(100% - 1.5rem, 76rem); }
+      .hero, .section-heading, .panels, .flow-layout { grid-template-columns: 1fr; }
+      .hero p { max-width: 54ch; }
+      .training > li { grid-template-columns: 1fr; gap: 0.4rem; }
+    }
+
+    @media (max-width: 28rem) {
+      .training-pipeline { grid-template-columns: 1fr; gap: 0.85rem; }
+      .training-pipeline li:not(:last-child)::after { content: "↓" / ""; inset: calc(100% - 0.15rem) auto auto 0.6rem; }
+      .tensor-node { font-size: 0.72rem; padding-inline: 0.34rem; }
+      .tensor-node .shape { font-size: 0.65rem; }
+    }
+
+    @media print {
+      body { background: white; }
+      .shell { width: 100%; }
+      .topbar, .controls, .flow-toolbar, footer, .skip { display: none; }
+      .explorer, .tensor-node, .tensor-inspector { background: white; color: black; border-color: #888; }
+      .tensor-node .shape, .tensor-inspector .shape, .explorer figcaption { color: #222; }
+      .tensor-node, .panel, tr, pre { break-inside: avoid; }
+      .section { padding-block: 1.5rem; }
+    }
+  </style>
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="topbar">
+    <div class="shell">
+      <a class="wordmark" href="#top">FunDiff</a>
+      <nav aria-label="Guide sections">
+        <a href="#tensor-flow">Tensor flow</a>
+        <a href="#fae">FAE</a>
+        <a href="#dit">DiT</a>
+        <a href="#training">Training</a>
+        <a href="#configuration">Configuration</a>
+        <a href="#baselines">Baselines</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="shell" id="main">
+    <div class="hero">
+      <h1>FunDiff<br>architecture</h1>
+      <p>Reconstruct a continuous Burgers field from sparse spacetime observations. A function autoencoder (FAE) represents the field as tokens, and a conditional diffusion transformer (DiT) transports noise to those tokens.</p>
+    </div>
+
+    <section class="explorer" id="tensor-flow" aria-labelledby="flow-title">
+      <div class="explorer-header">
+        <h2 id="flow-title">Tensor flow</h2>
+        <form class="controls" id="shape-controls">
+          <fieldset>
+            <legend>Model profile</legend>
+            <div class="choices">
+              <label><input class="sr-only" type="radio" name="profile" value="paper" checked><span>Paper</span></label>
+              <label><input class="sr-only" type="radio" name="profile" value="smoke"><span>Smoke</span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Observation stride</legend>
+            <div class="choices">
+              <label><input class="sr-only" type="radio" name="stride" value="1"><span>1</span></label>
+              <label><input class="sr-only" type="radio" name="stride" value="2"><span>2</span></label>
+              <label><input class="sr-only" type="radio" name="stride" value="5" checked><span>5</span></label>
+            </div>
+          </fieldset>
+          <label title="Applies to reconstruction and the coordinate decoder. The FAE training view shows its default query count.">
+            <span class="control-label">Coordinates queried</span>
+            <select name="queries">
+              <option value="64">64 · one chunk</option>
+              <option value="4096">4,096 · training batch</option>
+              <option value="40000" selected>40,000 · full grid</option>
+            </select>
+          </label>
+        </form>
+      </div>
+      <div class="flow-toolbar">
+        <div class="view-switch" role="group" aria-label="Pipeline">
+          <span class="toolbar-label">Pipeline</span>
+          <button type="button" data-pipeline="reconstruct" aria-pressed="true">Reconstruction</button>
+          <button type="button" data-pipeline="trainFae" aria-pressed="false">Train FAE</button>
+          <button type="button" data-pipeline="trainDit" aria-pressed="false">Train DiT</button>
+        </div>
+        <div class="playback" role="group" aria-label="Trace the flow">
+          <button type="button" id="previous-node" aria-label="Previous step">←</button>
+          <button type="button" id="play-flow">Play</button>
+          <button type="button" id="next-node" aria-label="Next step">→</button>
+          <span class="step-count" id="step-count"></span>
+        </div>
+      </div>
+      <div class="flow-toolbar">
+        <div class="view-switch" role="group" aria-label="Module">
+          <span class="toolbar-label">Module</span>
+          <button type="button" data-module="overview" aria-pressed="true">Overview</button>
+          <button type="button" data-module="encoder" aria-pressed="false">FAE encoder</button>
+          <button type="button" data-module="transformer" aria-pressed="false">Conditional DiT</button>
+          <button type="button" data-module="decoder" aria-pressed="false">Coordinate decoder</button>
+        </div>
+      </div>
+      <figure aria-labelledby="flow-title">
+        <div class="flow-layout">
+          <div class="graph" id="flow-graph" role="group" aria-label="Reconstruction flowchart">
+            <canvas class="graph-edges" id="flow-edges" aria-hidden="true"></canvas>
+            <noscript>Enable JavaScript to trace the flowchart. The sections below describe each model and its training sequence.</noscript>
+          </div>
+          <aside class="tensor-inspector" id="tensor-inspector" aria-label="Selected step">
+            <p class="inspector-label">Selected tensor</p>
+            <h3 id="inspect-title"></h3>
+            <div class="tensor-preview" id="tensor-preview" aria-hidden="true"></div>
+            <code class="inspect-shape" id="inspect-shape"></code>
+            <p class="inspect-detail" id="inspect-detail"></p>
+            <ul class="inspect-inputs" id="inspect-inputs" aria-label="Incoming tensors" hidden></ul>
+          </aside>
+        </div>
+        <ul class="flow-legend" aria-label="Tensor types">
+          <li data-kind="field">Field grid</li>
+          <li data-kind="latent">Tokens</li>
+          <li data-kind="coordinate">Coordinates and values</li>
+          <li data-kind="scalar">Time and loss</li>
+        </ul>
+        <figcaption><span id="flow-caption"></span> Select a node or play the trace. <var>B</var> denotes batch size, and the tensor preview is schematic.</figcaption>
+      </figure>
+      <p class="sr-only" id="shape-summary" role="status" aria-atomic="true"></p>
+    </section>
+
+    <section class="section" id="fae">
+      <div class="section-heading">
+        <h2>Function autoencoder</h2>
+        <p>The encoder reads a variable number of observation patches into a fixed sequence of slots. The decoder represents a scalar function of physical time <var>t</var> and position <var>x</var>.</p>
+      </div>
+      <div class="panels">
+        <article class="panel">
+          <h3>Field encoder</h3>
+          <ol class="steps">
+            <li>Project each non-overlapping 20 × 20 patch from 400 scalars to <var>D</var> features. Add a learned 2D position table, initialized with sinusoids and bilinearly resized from the reference 10 × 10 patch grid.</li>
+            <li>Broadcast <var>L</var> learned initial slots across the batch. Two cross-attention blocks use slots as queries and the same patch sequence as keys and values. Their feed-forward width is <var>D</var>.</li>
+            <li>Apply the two readout LayerNorms, then self-attention blocks with feed-forward width 2<var>D</var>, then a final LayerNorm. All later processing operates over the <var>L</var> slots.</li>
+          </ol>
+          <p>The encoder accepts one channel and two axes divisible by 20. Both the coarse field and its clean counterpart produce <code data-shape="latent">[B, 100, 256]</code> in the selected profile.</p>
+        </article>
+        <article class="panel">
+          <h3>Coordinate decoder</h3>
+          <p>For each coordinate <math><mi>q</mi><mo>=</mo><mo>(</mo><mi>t</mi><mo>,</mo><mi>x</mi><mo>)</mo><mo>∈</mo><msup><mrow><mo>[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>]</mo></mrow><mn>2</mn></msup></math>, a learned frequency matrix <math><msub><mi>W</mi><mi>f</mi></msub></math> of shape <code data-shape="fourier">[2, 128]</code> produces a <var>D</var>-dimensional query.</p>
+          <div class="equation">
+            <math display="block" id="fourier-equation">
+              <mi>ϕ</mi><mo>&#x2061;</mo><mo>(</mo><mi>q</mi><mo>)</mo><mo>=</mo>
+              <mo>[</mo>
+              <mi>cos</mi><mo>&#x2061;</mo><mo>(</mo><mi>q</mi><msub><mi>W</mi><mi>f</mi></msub><mo>)</mo><mo>,</mo>
+              <mi>sin</mi><mo>&#x2061;</mo><mo>(</mo><mi>q</mi><msub><mi>W</mi><mi>f</mi></msub><mo>)</mo>
+              <mo>]</mo>
+            </math>
+          </div>
+          <p>A shared linear projection turns latent tokens into memory. <span data-shape="decoderCount">4 cross-attention blocks update</span> each query against the same memory, with a 2<var>D</var> feed-forward layer width in every block. LayerNorm and a pointwise <math><mi>D</mi><mo>→</mo><mi>D</mi><mo>→</mo><mi>D</mi><mo>→</mo><mn>1</mn></math> GELU MLP return one scalar per coordinate.</p>
+          <p>Queries may be batch-shared <code>[Q, 2]</code> or per-sample <code>[B, Q, 2]</code>. Each query reads the latent independently, so chunks can be evaluated separately and coordinate derivatives can be computed by autograd.</p>
+        </article>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <caption>Attention roles and tensor dimensions</caption>
+          <thead><tr><th scope="col">Block</th><th scope="col">Queries</th><th scope="col">Keys and values</th><th scope="col">Score matrix per sample and head</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Slot read</th><td>Slots</td><td>Positioned patches</td><td><code data-shape="slotScores">[100, 4]</code></td></tr>
+            <tr><th scope="row">Slot processor</th><td>Slots</td><td>Slots</td><td><code data-shape="selfScores">[100, 100]</code></td></tr>
+            <tr><th scope="row">Coordinate decoder</th><td>Coordinates</td><td>Projected latent</td><td><code data-shape="queryScores">[40000, 100]</code> total<br><code data-shape="queryChunkScores">[64, 100]</code> per full chunk</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="support">Each FAE block uses multi-head scaled dot-product attention and a GELU MLP, with pre-normalization and a residual connection for each sublayer. Cross-attention normalizes queries and memory separately. The coordinates determine the output grid, so a single latent can be evaluated at several resolutions.</p>
+      <p class="sources"><a href="fundiff/models/coordinate.py">Coordinate modules</a><a href="fundiff/physics.py">Coordinate derivatives</a></p>
+    </section>
+
+    <section class="section" id="dit">
+      <div class="section-heading">
+        <h2>Conditional DiT</h2>
+        <p>The transformer learns a velocity field in the FAE latent space. Flow time <var>τ</var> runs from noise to data. Physical time <var>t</var> is a coordinate of the Burgers field.</p>
+      </div>
+      <div class="panels">
+        <article class="panel">
+          <h3>Training inputs</h3>
+          <dl class="read-map">
+            <dt><math data-notation="condition"><mi>c</mi><mo>=</mo><mi>E</mi><mo>&#x2061;</mo><mo>(</mo><mi>y</mi><mo>)</mo></math></dt><dd>Observation tokens from the frozen FAE encoder.</dd>
+            <dt><math><msup><mi>z</mi><mo>⋆</mo></msup><mo>=</mo><mi>E</mi><mo>&#x2061;</mo><mo>(</mo><mi>u</mi><mo>)</mo></math></dt><dd>Clean target tokens from the same encoder.</dd>
+            <dt><math><mi>ε</mi></math></dt><dd>Independent standard Gaussian noise with the target shape.</dd>
+            <dt><math><mi>τ</mi></math></dt><dd>One uniform sample in <math><mo>[</mo><mn>0</mn><mo>,</mo><mn>1</mn><mo>]</mo></math> per trajectory, shape <code>[B]</code>.</dd>
+          </dl>
+          <div class="equation">
+            <math display="block" data-notation="interpolation">
+              <msub><mi>z</mi><mi>τ</mi></msub><mo>=</mo>
+              <mo>(</mo><mn>1</mn><mo>−</mo><mi>τ</mi><mo>)</mo><mi>ε</mi>
+              <mo>+</mo><mi>τ</mi><msup><mi>z</mi><mo>⋆</mo></msup>
+            </math>
+            <math display="block" data-notation="targetVelocityEquation">
+              <msup><mi>v</mi><mo>⋆</mo></msup><mo>=</mo>
+              <msup><mi>z</mi><mo>⋆</mo></msup><mo>−</mo><mi>ε</mi>
+            </math>
+          </div>
+          <p>The latent inputs, target velocity, and predicted velocity all have shape <code data-shape="latent">[B, 100, 256]</code>. Training minimizes mean squared velocity error.</p>
+        </article>
+        <article class="panel">
+          <h3>Conditioning and velocity head</h3>
+          <ol class="steps">
+            <li>Project <math data-notation="state"><msub><mi>z</mi><mi>τ</mi></msub></math> and <var>c</var> separately, then add them slot by slot with a learned 1D position embedding.</li>
+            <li>Embed <var>τ</var> into 256 sinusoidal features, then apply a SiLU MLP to produce a <code data-shape="time">[B, 256]</code> time vector.</li>
+            <li>Run <span data-shape="encoderDepth">8</span> FlowBlocks. Each derives separate shift, scale, and residual gate vectors for self-attention and the 2<var>D</var>-wide MLP. The modulation projection starts at zero, so each block starts as an identity map.</li>
+            <li>Apply LayerNorm and a <var>D</var>-to-<var>D</var> linear head to read out the velocity of every slot.</li>
+          </ol>
+        </article>
+      </div>
+      <p class="support">At inference, hold <var>c</var> fixed and integrate from Gaussian noise using <var>S</var> explicit Euler steps.</p>
+      <div class="equation">
+        <math display="block" id="euler-equation">
+          <msub><mi>z</mi><mrow><mi>k</mi><mo>+</mo><mn>1</mn></mrow></msub>
+          <mo>=</mo><msub><mi>z</mi><mi>k</mi></msub><mo>+</mo>
+          <mfrac>
+            <mrow><msub><mi>v</mi><mi>θ</mi></msub><mo>&#x2061;</mo><mo>(</mo><msub><mi>z</mi><mi>k</mi></msub><mo>,</mo><msub><mi>τ</mi><mi>k</mi></msub><mo>,</mo><mi>c</mi><mo>)</mo></mrow>
+            <mi>S</mi>
+          </mfrac>
+          <mo>,</mo><mspace width="0.6em"></mspace>
+          <msub><mi>τ</mi><mi>k</mi></msub><mo>=</mo><mfrac><mi>k</mi><mi>S</mi></mfrac>
+        </math>
+      </div>
+      <p>The FAE decodes the final latent at the requested coordinates. Changing the initial noise can produce a different reconstruction for the same observation.</p>
+      <p class="sources"><a href="fundiff/models/coordinate.py">DiT and FlowBlock</a><a href="fundiff/sampling.py">Straight-line flow and Euler integration</a><a href="fundiff/inference.py">Inference routing</a></p>
+    </section>
+
+    <section class="section" id="training">
+      <div class="section-heading">
+        <h2>Training sequence</h2>
+        <p>Train the FAE first, then use its frozen latent space to train the conditional velocity model.</p>
+      </div>
+      <ol class="training">
+        <li>
+          <h3>Prepare observations</h3>
+          <div>
+            <p>The MAT file contains <code>output</code> with shape <code>[4000, 201, 200]</code>. The loader drops the last time slice and adds a channel to obtain float32 <code>[4000, 1, 200, 200]</code>. The default split uses the first 3,600 trajectories for training and the remaining 400 for evaluation.</p>
+            <p>Each training step chooses a common stride from {1, 2, 5} and slices both physical axes. Training uses the resulting clean coarse observations. Gaussian noise is sampled separately for DiT training in the latent space.</p>
+          </div>
+        </li>
+        <li>
+          <h3>Train FAE</h3>
+          <div>
+            <ol class="training-pipeline" aria-label="FAE training tensor path">
+              <li>Encode the observation<span class="shape" data-shape="latent">[B, 100, 256]</span></li>
+              <li>Decode training coordinates<span class="shape">[B, 4096]</span></li>
+              <li>Compare to clean values<span class="shape">Scalar loss</span></li>
+            </ol>
+            <p>Encode the coarse field once per batch. Query 4,096 distinct positions sampled from the clean 200 × 200 target grid, using the same positions across the batch. The standard loss is the mean squared difference from the clean target values at those positions.</p>
+            <p>With <code>--pde</code>, the loss combines the field-value error and the squared Burgers residual.</p>
+            <div class="equation">
+              <math display="block" id="burgers-equation">
+                <mi>r</mi><mo>=</mo>
+                <msub><mo>∂</mo><mi>t</mi></msub><mover accent="true"><mi>u</mi><mo>^</mo></mover>
+                <mo>+</mo><mover accent="true"><mi>u</mi><mo>^</mo></mover><mspace width="0.15em"></mspace>
+                <msub><mo>∂</mo><mi>x</mi></msub><mover accent="true"><mi>u</mi><mo>^</mo></mover>
+                <mo>−</mo><mn>0.001</mn><mspace width="0.15em"></mspace>
+                <msubsup><mo>∂</mo><mi>x</mi><mn>2</mn></msubsup><mover accent="true"><mi>u</mi><mo>^</mo></mover>
+              </math>
+              <math display="block" id="pde-loss-equation">
+                <msub><mi>ℒ</mi><mtext>PDE</mtext></msub><mo>=</mo>
+                <mn>100</mn><mspace width="0.17em"></mspace>
+                <mi>MSE</mi><mo>&#x2061;</mo><mo>(</mo>
+                <mover accent="true"><mi>u</mi><mo>^</mo></mover><mo>,</mo><mi>u</mi><mo>)</mo>
+                <mo>+</mo>
+                <mi>mean</mi><mo>&#x2061;</mo><mo>(</mo><msup><mi>r</mi><mn>2</mn></msup><mo>)</mo>
+              </math>
+            </div>
+            <p>Autograd evaluates the derivatives with respect to the decoder coordinates. The decoder processes 64 query points per chunk by default, accumulates latent gradients, then backpropagates through the encoder once.</p>
+          </div>
+        </li>
+        <li>
+          <h3>Freeze FAE and train DiT</h3>
+          <div>
+            <ol class="training-pipeline" aria-label="DiT training tensor path">
+              <li>Encode coarse and clean fields<span class="shape" data-shape="latent">[B, 100, 256]</span></li>
+              <li>Form the noisy state and target velocity<span class="shape" data-shape="latent">[B, 100, 256]</span></li>
+              <li>Compare predicted and target velocities<span class="shape">Scalar loss</span></li>
+            </ol>
+            <p>Load the FAE checkpoint with <code>--fae</code>. Its profile and PDE flag must match the DiT run. Encode both coarse and clean fields under <code>no_grad</code>, sample <var>ε</var> and <var>τ</var>, and fit the straight-line flow velocity. If the paired FAE uses a PDE loss, DiT still trains with velocity MSE.</p>
+            <p>The DiT checkpoint records the SHA-256 of the exact FAE file. Resume and evaluation verify that pairing. Training checkpoints also store the model specification, optimizer state, run settings, and completed update count. Use <code>--resume</code> to continue training or <code>--init-from</code> to start a new run from saved weights.</p>
+          </div>
+        </li>
+        <li>
+          <h3>Evaluate reconstructions</h3>
+          <div>
+            <p>Evaluation takes held-out trajectories and constructs coarse observations at stride 5 by default. It adds Gaussian measurement noise with standard deviation <code>0.2 × noise_level</code>, which is 0.04 at the default setting. The paired FAE and DiT reconstruct a field using 100 Euler steps by default.</p>
+            <p>Evaluation compares the reconstruction to the clean field with relative <math><msub><mi>ℓ</mi><mn>2</mn></msub></math> error and reports the RMS Burgers residual. The default coordinate-model metric grid is the original data grid.</p>
+          </div>
+        </li>
+      </ol>
+      <p class="sources"><a href="fundiff/data.py">Data loading and observations</a><a href="fundiff/training.py">Training objectives and updates</a><a href="fundiff/checkpoints.py">Checkpoint pairing</a><a href="fundiff/evaluation.py">Held-out evaluation</a></p>
+    </section>
+
+    <section class="section" id="configuration">
+      <div class="section-heading">
+        <h2>Configuration</h2>
+        <p><code>paper</code> is the default model profile. <code>smoke</code> makes the networks smaller for development checks. Both FAE profiles use the same source grid and data loader.</p>
+      </div>
+      <div class="panels">
+        <div class="panel">
+          <div class="table-wrap config-table">
+            <table>
+              <caption>Architecture and parameter counts</caption>
+              <thead><tr><th scope="col">Setting</th><th scope="col">Paper</th><th scope="col">Smoke</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Reference side / patch side</th><td>200 / 20</td><td>200 / 20</td></tr>
+                <tr><th scope="row">Slot count <var>L</var> / width <var>D</var></th><td>100 / 256</td><td>4 / 8</td></tr>
+                <tr><th scope="row">Heads / head width</th><td>8 / 32</td><td>2 / 4</td></tr>
+                <tr><th scope="row">FAE slot reads</th><td>2</td><td>2</td></tr>
+                <tr><th scope="row">FAE slot processor / decoder blocks</th><td>8 / 4</td><td>1 / 1</td></tr>
+                <tr><th scope="row">Decoder Fourier init. <var>σ</var></th><td>10</td><td>1</td></tr>
+                <tr><th scope="row">DiT FlowBlocks</th><td>8</td><td>1</td></tr>
+                <tr><th scope="row">FAE encoder parameters</th><td>5,164,800</td><td>5,648</td></tr>
+                <tr><th scope="row">FAE decoder parameters</th><td>2,308,865</td><td>865</td></tr>
+                <tr><th scope="row">FAE total</th><td><strong>7,473,665</strong></td><td><strong>6,513</strong></td></tr>
+                <tr><th scope="row">DiT parameters</th><td><strong>7,721,728</strong></td><td><strong>3,392</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Counts are per model. The paired FAE is frozen during DiT training.</p>
+        </div>
+        <div class="panel">
+          <div class="table-wrap config-table">
+            <table>
+              <caption>Training and inference defaults</caption>
+              <thead><tr><th scope="col">Setting</th><th scope="col">FAE</th><th scope="col">DiT</th></tr></thead>
+              <tbody>
+                <tr><th scope="row">Batch size per process</th><td>16</td><td>128</td></tr>
+                <tr><th scope="row">Optimizer</th><td colspan="2">AdamW, weight decay <math><msup><mn>10</mn><mrow><mo>−</mo><mn>5</mn></mrow></msup></math></td></tr>
+                <tr><th scope="row">Peak learning rate</th><td colspan="2"><math><msup><mn>10</mn><mrow><mo>−</mo><mn>3</mn></mrow></msup></math></td></tr>
+                <tr><th scope="row">Linear warmup</th><td colspan="2">2,000 steps</td></tr>
+                <tr><th scope="row">Post-warmup decay factor</th><td>0.9 per 2,000 steps</td><td>0.9 per 5,000 steps</td></tr>
+                <tr><th scope="row">Global gradient norm clip</th><td colspan="2">1</td></tr>
+                <tr><th scope="row">Training / save interval</th><td colspan="2">100,000 / 1,000 steps</td></tr>
+                <tr><th scope="row">Coordinate queries per training batch</th><td>4,096</td><td>Latent loss</td></tr>
+                <tr><th scope="row">Queries per decoding chunk</th><td>64</td><td>64 at inference</td></tr>
+                <tr><th scope="row">Euler steps at inference</th><td>Direct decode</td><td>100</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p>Training seed defaults to 42 and evaluation seed to 888. In distributed training, gradients are averaged across processes before clipping.</p>
+        </div>
+      </div>
+      <div class="prose run-note">
+        <h3>Run the two-stage experiment</h3>
+        <p>From the project root, install the dependencies and train each stage using <code>burger_data.mat</code>.</p>
+        <pre><code>python -m pip install -r requirement.txt
+python -m fundiff train fae --output runs/fae.pt
+python -m fundiff train dit --fae runs/fae.pt --output runs/dit.pt
+python -m fundiff evaluate runs/dit.pt --fae runs/fae.pt</code></pre>
+        <p>Use <code>--pde</code> on both training commands for the PDE-trained variant. Use <code>--profile smoke</code> on both commands for the smaller networks. The defaults for step count and batch size apply to both profiles and can be overridden on the command line.</p>
+      </div>
+      <p class="sources"><a href="fundiff/models/factory.py">Model profiles and initialization</a><a href="fundiff/__main__.py">CLI defaults</a><a href="fundiff/training.py">Optimizer and schedule</a></p>
+    </section>
+
+    <section class="section" id="baselines">
+      <div class="section-heading">
+        <h2>Burgers baselines</h2>
+        <p>The inference wrapper resizes coarse observations to a model grid by bilinear interpolation. The grid side is 256 for <code>paper</code> and 32 for <code>smoke</code>.</p>
+      </div>
+      <div class="table-wrap">
+        <table class="baseline-table">
+          <thead><tr><th scope="col">Method</th><th scope="col">Tensor path</th><th scope="col">Training or inference detail</th></tr></thead>
+          <tbody>
+            <tr><th scope="row"><code>ddpm</code><br><code>conditional-ddpm</code></th><td>Noisy <code>[B, 1, G, G]</code> field → time-conditioned multiscale U-Net → noise prediction of the same shape. The conditional variant adds a patch Transformer for the observation and cross-attention in the U-Net.</td><td>Noise MSE over a 1,000-step linear schedule. Inference uses EMA weights and supports DDPM or DDIM. The unconditional network uses the observation through optional gradient guidance during sampling. Both variants support PDE guidance.</td></tr>
+            <tr><th scope="row"><code>fno</code></th><td>Grid → channel lift → learned 2D Fourier mixing with a local 1 × 1 path → scalar grid.</td><td>Field MSE against the resized clean target. Paper uses width 32, 32 modes, and four spectral blocks.</td></tr>
+            <tr><th scope="row"><code>unet</code><br><code>convnext</code></th><td>Grid → multiscale convolutional encoder → upsampling and skip connections → scalar grid.</td><td>U-Net uses circular padding and pooling. ConvNeXt uses depthwise 7 × 7 convolutions and pointwise channel mixing.</td></tr>
+            <tr><th scope="row"><code>vit</code><br><code>cvit</code></th><td>Grid → patch tokens with no slot read → Transformer → patch readout (ViT) or coordinate readout (CViT).</td><td>ViT uses the resized clean target. In this implementation, CViT uses the resized observation as both input and label, with optional PDE loss.</td></tr>
+            <tr><th scope="row"><code>avit</code><br><code>dpot</code></th><td>Grid → convolutional patch stem → token processor → transposed-convolution grid readout.</td><td>The local AViT mixes attention heads within each patch location. DPOT appends physical coordinates and mixes patch-grid Fourier coefficients with grouped complex MLPs.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="sources"><a href="fundiff/models/grid_diffusion.py">Grid denoiser</a><a href="fundiff/models/regression.py">Regression models</a><a href="fundiff/models/operators.py">AViT and DPOT</a><a href="fundiff/training.py">Baseline objectives</a></p>
+    </section>
+  </main>
+
+  <footer class="shell">
+    <a href="README.md">Repository README</a>
+    <a href="#top">Back to top ↑</a>
+  </footer>
+
+  <template id="inline-notation">
+    <math data-notation="truth"><mi>u</mi></math>
+    <math data-notation="observation"><mi>y</mi></math>
+    <math data-notation="encoding"><mi>E</mi><mo>&#x2061;</mo><mo>(</mo><mi>y</mi><mo>)</mo></math>
+    <math data-notation="cleanLatent"><msup><mi>z</mi><mo>⋆</mo></msup></math>
+    <math data-notation="latent"><mi>z</mi></math>
+    <math data-notation="noise"><mi>ε</mi></math>
+    <math data-notation="time"><mi>τ</mi></math>
+    <math data-notation="finalTime"><mi>τ</mi><mo>=</mo><mn>1</mn></math>
+    <math data-notation="velocity"><msub><mi>v</mi><mi>θ</mi></msub></math>
+    <math data-notation="targetVelocity"><msup><mi>v</mi><mo>⋆</mo></msup></math>
+    <math data-notation="stepVelocity"><mfrac><msub><mi>v</mi><mi>θ</mi></msub><mi>S</mi></mfrac></math>
+    <math data-notation="prediction"><mover accent="true"><mi>u</mi><mo>^</mo></mover></math>
+    <math data-notation="point"><mo>(</mo><mi>t</mi><mo>,</mo><mi>x</mi><mo>)</mo></math>
+    <math data-notation="queries"><mi>Q</mi></math>
+  </template>
+
+  <script>
+    const profiles = {
+      paper: { width: 256, slots: 100, encoderDepth: 8, decoderDepth: 4 },
+      smoke: { width: 8, slots: 4, encoderDepth: 1, decoderDepth: 1 },
+    };
+
+    const tensors = {
+      clean: { title: "Clean field {truth}", shape: "clean", kind: "field", detail: "The loader removes the last time slice and keeps the full 200 × 200 field for supervision." },
+      observed: { title: "Observation {observation}", shape: "observed", kind: "field", detail: "Slice both physical axes with the selected stride. The resulting field is the encoder input." },
+      patches: { title: "Positioned patches", shape: "patches", kind: "latent", preview: "patches", detail: "The stride-20 convolution projects every patch. Resized 2D position features are added before flattening the patch grid." },
+      patchConv: { title: "Patch projection", shape: "patches", kind: "latent", preview: "patches", detail: "A 20 × 20 convolution with stride 20 maps each non-overlapping patch from 400 field values into D features." },
+      position: { title: "2D position table", shape: "positions", kind: "latent", preview: "patches", detail: "Bilinear interpolation resizes the learned reference table to the current patch grid. The same position features are broadcast over the batch." },
+      slots: { title: "Learned slots", shape: "slots", kind: "latent", detail: "The learned initial query tokens are shared by all trajectories and broadcast over the batch." },
+      slotRead: { title: "Read into slots", shape: "latent", kind: "latent", detail: "Two cross-attention blocks use the learned slots as queries and the positioned patches as keys and values." },
+      condition: { title: "Condition {condition}", shape: "latent", kind: "latent", detail: "Slot self-attention and LayerNorm produce the observation latent. Reconstruction keeps this condition fixed throughout Euler sampling." },
+      faeLatent: { title: "Encoded slots {encoding}", shape: "latent", kind: "latent", detail: "Slot self-attention and LayerNorm produce a fixed-length sequence of slots. The coordinate decoder reads this sequence to predict the fine target field." },
+      targetLatent: { title: "Target latent {cleanLatent}", shape: "latent", kind: "latent", detail: "The frozen FAE encoder maps the full clean field to the target endpoint used to train the velocity model." },
+      noise: { title: "Gaussian noise {noise}", shape: "latent", kind: "latent", detail: "Sample standard Gaussian noise with the same shape as the condition. It initializes the reconstructed latent." },
+      noiseTime: { title: "Noise {noise} and time {time}", shape: "latent", kind: "latent", detail: "Sample standard Gaussian {noise} with the target shape and one uniform flow time {time} per trajectory, with shape [B]." },
+      time: { title: "Flow time {time}", shape: "timeScalar", kind: "scalar", detail: "One flow time per trajectory. Training samples {time} uniformly over the unit interval, and inference supplies the current Euler time." },
+      mixed: { title: "Interpolated {state}", shape: "latent", kind: "latent", detail: "DiT receives the linear interpolation {interpolation} during training." },
+      state: { title: "Current state {state}", shape: "latent", kind: "latent", detail: "The state is a linear interpolation during training or the current Euler iterate during reconstruction." },
+      tokenSum: { title: "Conditioned tokens", shape: "latent", kind: "latent", detail: "Add separate linear projections of the state and condition, plus the learned 1D slot positions." },
+      timeEmbedding: { title: "Time embedding", shape: "time", kind: "scalar", detail: "Map {time} to 256 sinusoidal features and use a SiLU MLP to produce the time embedding." },
+      blocks: { title: "FlowBlocks", shape: "latent", kind: "latent", detail: "Adaptive LayerNorm and residual gating use the time embedding to modulate the self-attention and MLP in each block." },
+      velocity: { title: "DiT velocity {velocity}", shape: "latent", kind: "latent", detail: "The model predicts one velocity vector per slot from the current state, condition, and flow time." },
+      targetVelocity: { title: "Target velocity {targetVelocity}", shape: "latent", kind: "latent", detail: "The straight-line path has constant sample velocity {targetVelocityEquation}." },
+      euler: { title: "Euler state update", shape: "latent", kind: "latent", detail: "Add {stepVelocity} to the current state, where the default step count is 100. The final state goes to the decoder." },
+      latent: { title: "Latent slots {latent}", shape: "latent", kind: "latent", detail: "The decoder reads a fixed sequence of slots. These can come from the FAE encoder or from DiT sampling." },
+      coords: { title: "Query coordinates", shape: "coords", kind: "coordinate", detail: "Every query is an ordered pair {point}. The runtime decodes these coordinates in chunks and uses the requested grid to set the final resolution." },
+      trainCoords: { title: "Sampled coordinates", shape: "trainCoords", kind: "coordinate", detail: "Draw 4,096 distinct points from the fine grid by default. The batch shares the same positions and uses them for supervision and decoder queries." },
+      labels: { title: "Fine-grid labels", shape: "trainValues", kind: "coordinate", detail: "Gather values from the clean field at the sampled coordinate indices." },
+      memory: { title: "Projected memory", shape: "latent", kind: "latent", detail: "A shared linear projection forms the memory read as keys and values by each decoder cross-attention block." },
+      fourierQueries: { title: "Fourier queries", shape: "queryTokens", kind: "coordinate", detail: "Multiply each coordinate by a learned frequency matrix and concatenate cosine and sine features. Broadcast shared coordinates across the batch." },
+      decoderFeatures: { title: "Attended queries", shape: "queryTokens", kind: "coordinate", detail: "Every point independently reads the same latent memory through cross-attention. Query coordinates never need to attend to one another." },
+      decoded: { title: "Decoded values {prediction}", shape: "prediction", kind: "coordinate", detail: "The coordinate decoder reads the generated latent through cross-attention, then maps each query to one scalar with a GELU MLP." },
+      trainDecoded: { title: "Decoded values {prediction}", shape: "trainValues", kind: "coordinate", detail: "Decode the observation latent at the same fine-grid coordinates used for supervision. The training loop processes 64 queries per chunk by default." },
+      fieldOutput: { title: "Reconstruction", shape: "reconstruction", kind: "field", detail: "When queries cover the full data grid, reshape their values to [B, 1, 200, 200]. Other selections illustrate the unreshaped sample tensor." },
+      faeLoss: { title: "FAE objective", shape: "scalar", kind: "scalar", detail: "Compare decoded values to the fine-grid labels with MSE. With --pde the loss is 100 × value MSE plus the mean squared Burgers residual." },
+      ditLoss: { title: "Velocity MSE", shape: "scalar", kind: "scalar", detail: "Take the mean squared error between predicted and target velocities. Gradients update DiT, with the FAE frozen." },
+    };
+
+    // Each layout specifies node positions and directed connections. A numeric rail
+    // routes a connection through a column gap when it spans intervening rows.
+    const diagrams = {
+      reconstruct: {
+        title: "Reconstruction",
+        nodes: [["observed", 1, 1], ["patches", 2, 1], ["condition", 3, 1], ["noise", 2, 2], ["velocity", 4, 2], ["euler", 5, 2], ["coords", 5, 3], ["decoded", 6, 2], ["fieldOutput", 7, 2]],
+        edges: [["observed", "patches"], ["patches", "condition"], ["noise", "velocity"], ["condition", "velocity"], ["velocity", "euler"], ["euler", "velocity", "feedback"], ["euler", "decoded"], ["coords", "decoded"], ["decoded", "fieldOutput"]],
+        caption: "The loop feeds the Euler state back into DiT until {finalTime}. For FAE-only reconstruction, the decoder reads the observation latent directly.",
+      },
+      trainFae: {
+        title: "FAE training",
+        nodes: [["clean", 1, 2], ["observed", 2, 1], ["patches", 3, 1], ["faeLatent", 4, 1], ["trainCoords", 2, 3], ["labels", 3, 3], ["trainDecoded", 4, 2], ["faeLoss", 5, 2]],
+        edges: [["clean", "observed"], ["observed", "patches"], ["patches", "faeLatent"], ["clean", "labels", 2], ["trainCoords", "labels"], ["trainCoords", "trainDecoded", 2], ["faeLatent", "trainDecoded"], ["trainDecoded", "faeLoss"], ["labels", "faeLoss", 2]],
+        caption: "The prediction and the clean labels use the same sampled coordinates. The training view uses the default 4,096 coordinate queries.",
+      },
+      trainDit: {
+        title: "DiT training",
+        nodes: [["observed", 1, 1], ["clean", 1, 2], ["condition", 2, 1], ["targetLatent", 2, 2], ["noiseTime", 2, 3], ["mixed", 3, 2], ["targetVelocity", 3, 3], ["velocity", 4, 2], ["ditLoss", 5, 2]],
+        edges: [["observed", "condition"], ["clean", "targetLatent"], ["targetLatent", "mixed"], ["targetLatent", "targetVelocity"], ["noiseTime", "mixed"], ["noiseTime", "targetVelocity"], ["mixed", "velocity"], ["condition", "velocity", 1], ["noiseTime", "velocity", 2], ["targetVelocity", "ditLoss", 2], ["velocity", "ditLoss"]],
+        caption: "One frozen encoder embeds the coarse input and clean target. The dashed connector into DiT carries the sampled flow time {time}.",
+      },
+      encoder: {
+        title: "FAE encoder",
+        nodes: [["observed", 1, 1], ["patchConv", 2, 1], ["position", 2, 2], ["patches", 3, 1], ["slots", 3, 3], ["slotRead", 4, 2], ["faeLatent", 5, 2]],
+        edges: [["observed", "patchConv"], ["patchConv", "patches"], ["position", "patches"], ["observed", "position"], ["patches", "slotRead"], ["slots", "slotRead"], ["slotRead", "faeLatent"]],
+        caption: "The patch count changes with the observation stride. Slot cross-attention reads those patches into a sequence whose size is set by the model profile.",
+      },
+      transformer: {
+        title: "Conditional DiT",
+        nodes: [["state", 1, 1], ["condition", 1, 2], ["time", 1, 3], ["tokenSum", 2, 2], ["timeEmbedding", 2, 3], ["blocks", 3, 2], ["velocity", 4, 2]],
+        edges: [["state", "tokenSum"], ["condition", "tokenSum"], ["time", "timeEmbedding"], ["tokenSum", "blocks"], ["timeEmbedding", "blocks"], ["blocks", "velocity"]],
+        caption: "The condition is added slot by slot. Flow time enters via the modulation of self-attention and the MLP in each FlowBlock.",
+      },
+      decoder: {
+        title: "Coordinate decoder",
+        nodes: [["latent", 1, 1], ["coords", 1, 3], ["memory", 2, 1], ["fourierQueries", 2, 3], ["decoderFeatures", 3, 2], ["decoded", 4, 2]],
+        edges: [["latent", "memory"], ["coords", "fourierQueries"], ["memory", "decoderFeatures"], ["fourierQueries", "decoderFeatures"], ["decoderFeatures", "decoded"]],
+        caption: "Coordinate queries and latent memory meet in cross-attention. {queries} controls how many samples are read from the same continuous prediction.",
+      },
+    };
+
+    const controls = document.querySelector("#shape-controls");
+    const summary = document.querySelector("#shape-summary");
+    const shapeFields = document.querySelectorAll("[data-shape]");
+    const formatShape = (...axes) => "[" + axes.join(", ") + "]";
+    const notation = new Map([
+      ...document.querySelectorAll("math[data-notation]"),
+      ...document.querySelector("#inline-notation").content.querySelectorAll("math"),
+    ].map(element => [element.getAttribute("data-notation"), element]));
+
+    function renderNotation(element, text) {
+      const parts = text.split(/\{(\w+)\}/);
+      element.replaceChildren(...parts.map((part, index) => {
+        if (index % 2 === 0) return part;
+        const formula = notation.get(part).cloneNode(true);
+        formula.removeAttribute("display");
+        formula.removeAttribute("data-notation");
+        return formula;
+      }));
+    }
+
+    function currentDimensions() {
+      const settings = new FormData(controls);
+      const profile = profiles[settings.get("profile")];
+      const side = 200 / Number(settings.get("stride"));
+      return { ...profile, side, patchSide: side / 20, queries: Number(settings.get("queries")) };
+    }
+
+    function tensorShapes({ width, slots, side, patchSide, queries, encoderDepth, decoderDepth }) {
+      return {
+        clean: "[B, 1, 200, 200]",
+        observed: formatShape("B", 1, side, side),
+        patches: formatShape("B", patchSide ** 2, width),
+        positions: formatShape(1, patchSide ** 2, width),
+        slots: formatShape(slots, width),
+        latent: formatShape("B", slots, width),
+        coords: formatShape(queries, 2),
+        trainCoords: "[4096, 2]",
+        trainValues: "[B, 4096]",
+        prediction: formatShape("B", queries),
+        reconstruction: queries === 40000 ? "[B, 1, 200, 200]" : formatShape("B", queries),
+        queryTokens: formatShape("B", queries, width),
+        fourier: formatShape(2, width / 2),
+        slotScores: formatShape(slots, patchSide ** 2),
+        selfScores: formatShape(slots, slots),
+        queryScores: formatShape(queries, slots),
+        queryChunkScores: formatShape(Math.min(64, queries), slots),
+        time: formatShape("B", width),
+        timeScalar: "[B]",
+        scalar: "Scalar",
+        encoderDepth,
+        decoderCount: decoderDepth === 1 ? "One cross-attention block updates" : decoderDepth + " cross-attention blocks update",
+      };
+    }
+
+    class FlowExplorer {
+      constructor() {
+        this.graph = document.querySelector("#flow-graph");
+        this.canvas = document.querySelector("#flow-edges");
+        this.context = this.canvas.getContext("2d");
+        this.inspector = document.querySelector("#tensor-inspector");
+        this.preview = document.querySelector("#tensor-preview");
+        this.inspectorTitle = document.querySelector("#inspect-title");
+        this.inspectorShape = document.querySelector("#inspect-shape");
+        this.inspectorDetail = document.querySelector("#inspect-detail");
+        this.inspectorInputs = document.querySelector("#inspect-inputs");
+        this.caption = document.querySelector("#flow-caption");
+        this.previous = document.querySelector("#previous-node");
+        this.next = document.querySelector("#next-node");
+        this.play = document.querySelector("#play-flow");
+        this.stepCount = document.querySelector("#step-count");
+        this.pipelineButtons = [...document.querySelectorAll("[data-pipeline]")];
+        this.moduleButtons = [...document.querySelectorAll("[data-module]")];
+        this.motion = matchMedia("(prefers-reduced-motion: reduce)");
+        this.pipeline = "reconstruct";
+        this.module = "overview";
+        this.timer = null;
+        this.frame = null;
+        this.bindControls();
+        new ResizeObserver(() => this.layoutEdges()).observe(this.graph);
+        this.render();
+      }
+
+      bindControls() {
+        for (const button of this.pipelineButtons) {
+          button.addEventListener("click", () => {
+            this.pipeline = button.dataset.pipeline;
+            this.module = "overview";
+            this.render();
+          });
+        }
+        for (const button of this.moduleButtons) {
+          button.addEventListener("click", () => {
+            this.module = button.dataset.module;
+            this.render();
+          });
+        }
+        this.previous.addEventListener("click", () => this.move(-1));
+        this.next.addEventListener("click", () => this.move(1));
+        this.play.addEventListener("click", () => this.setPlaying(this.timer === null));
+        controls.addEventListener("change", () => this.updateShapes());
+      }
+
+      render() {
+        this.setPlaying(false);
+        this.view = diagrams[this.module === "overview" ? this.pipeline : this.module];
+        this.graph.setAttribute("aria-label", this.view.title + " flowchart");
+        for (const button of this.pipelineButtons) {
+          button.setAttribute("aria-pressed", this.module === "overview" && button.dataset.pipeline === this.pipeline);
+        }
+        for (const button of this.moduleButtons) {
+          button.setAttribute("aria-pressed", button.dataset.module === this.module);
+        }
+        renderNotation(this.caption, this.view.caption);
+        this.buttons = new Map(this.view.nodes.map(([id, row, column], index) => {
+          const tensor = tensors[id];
+          const button = document.createElement("button");
+          const label = document.createElement("span");
+          const value = document.createElement("span");
+          button.type = "button";
+          button.className = "tensor-node";
+          button.dataset.kind = tensor.kind;
+          button.dataset.tensor = id;
+          button.style.setProperty("--row", row);
+          button.style.setProperty("--column", column);
+          renderNotation(label, tensor.title);
+          value.className = "shape";
+          value.dataset.shape = tensor.shape;
+          button.append(label, value);
+          button.addEventListener("click", () => {
+            this.setPlaying(false);
+            this.select(index);
+          });
+          return [id, button];
+        }));
+        this.graph.replaceChildren(this.canvas, ...this.buttons.values());
+        this.index = 0;
+        this.updateShapes();
+        this.layoutEdges();
+      }
+
+      updateShapes() {
+        this.dimensions = currentDimensions();
+        this.shapes = tensorShapes(this.dimensions);
+        for (const field of [...shapeFields, ...this.graph.querySelectorAll("[data-shape]")]) {
+          field.textContent = this.shapes[field.dataset.shape];
+        }
+        this.select(this.index);
+      }
+
+      move(delta) {
+        this.setPlaying(false);
+        this.select(this.index + delta);
+      }
+
+      select(index) {
+        if (index < 0 || index >= this.view.nodes.length) return;
+        this.index = index;
+        const [id] = this.view.nodes[index];
+        this.active = id;
+        const related = this.view.edges.filter(([from, to]) => from === id || to === id).flatMap(edge => edge.slice(0, 2));
+        for (const [nodeId, button] of this.buttons) {
+          button.setAttribute("aria-pressed", id === nodeId);
+          button.toggleAttribute("data-related", nodeId !== id && related.includes(nodeId));
+        }
+        this.previous.disabled = index === 0;
+        this.next.disabled = index === this.view.nodes.length - 1;
+        this.stepCount.textContent = (index + 1) + " / " + this.view.nodes.length;
+        this.renderInspector(id);
+        this.paintEdges();
+      }
+
+      renderInspector(id) {
+        const tensor = tensors[id];
+        this.inspector.dataset.kind = tensor.kind;
+        renderNotation(this.inspectorTitle, tensor.title);
+        this.inspectorShape.textContent = this.shapes[tensor.shape];
+        renderNotation(this.inspectorDetail, tensor.detail);
+
+        const { patchSide, slots, queries } = this.dimensions;
+        const axes = tensor.preview === "patches" ? [patchSide, patchSide] : {
+          field: [8, 8],
+          latent: [8, Math.min(slots, 6)],
+          coordinate: [2, Math.min(queries, 8)],
+          scalar: [1, 1],
+        }[tensor.kind];
+        this.preview.style.setProperty("--cells", axes[0]);
+        this.preview.replaceChildren(...Array.from({ length: axes[0] * axes[1] }, () => document.createElement("i")));
+        const incoming = this.view.edges.filter(([, to]) => to === id).map(([from]) => {
+          const item = document.createElement("li");
+          renderNotation(item, "From " + tensors[from].title);
+          return item;
+        });
+        this.inspectorInputs.replaceChildren(...incoming);
+        this.inspectorInputs.hidden = incoming.length === 0;
+        renderNotation(summary, this.stepCount.textContent + ". " + tensor.title + " " + this.inspectorShape.textContent + ". " + tensor.detail);
+      }
+
+      setPlaying(playing) {
+        clearInterval(this.timer);
+        cancelAnimationFrame(this.frame);
+        this.timer = null;
+        this.frame = null;
+        this.play.textContent = playing ? "Pause" : "Play";
+        if (!playing) return;
+        if (this.index === this.view.nodes.length - 1) this.select(0);
+        this.timer = setInterval(() => {
+          this.select(this.index + 1);
+          if (this.next.disabled) this.setPlaying(false);
+        }, 1450);
+        if (!this.motion.matches) {
+          const animate = timestamp => {
+            this.paintEdges(timestamp);
+            this.frame = requestAnimationFrame(animate);
+          };
+          this.frame = requestAnimationFrame(animate);
+        }
+      }
+
+      layoutEdges() {
+        if (!this.buttons) return;
+        const bounds = this.graph.getBoundingClientRect();
+        const ratio = window.devicePixelRatio || 1;
+        this.canvas.width = Math.round(bounds.width * ratio);
+        this.canvas.height = Math.round(bounds.height * ratio);
+        this.context.setTransform(ratio, 0, 0, ratio, 0, 0);
+        const boxes = new Map([...this.buttons].map(([id, button]) => {
+          const rect = button.getBoundingClientRect();
+          return [id, { x: rect.left - bounds.left, y: rect.top - bounds.top, width: rect.width, height: rect.height }];
+        }));
+        this.paths = this.view.edges.map(edge => this.routeEdge(edge, boxes, bounds.width));
+        this.paintEdges();
+      }
+
+      routeEdge(edge, boxes, graphWidth) {
+        const [from, to, route] = edge;
+        const source = boxes.get(from);
+        const target = boxes.get(to);
+        const margin = 5;
+        const gap = parseFloat(getComputedStyle(this.graph).columnGap);
+        const columnWidth = (graphWidth - 2 * gap) / 3;
+        if (route === "feedback") {
+          const right = source.x + source.width;
+          const rail = right + gap * 0.58;
+          const y0 = source.y + source.height / 2;
+          const y1 = target.y + target.height / 2;
+          return { edge, points: [[right, y0], [rail, y0], [rail, y1], [target.x + target.width + margin, y1]] };
+        }
+
+        const incoming = this.view.edges.filter(([, end, kind]) => end === to && kind !== "feedback");
+        const outgoing = this.view.edges.filter(([start, , kind]) => start === from && kind !== "feedback");
+        const startPort = (outgoing.indexOf(edge) + 1) / (outgoing.length + 1);
+        const endPort = (incoming.indexOf(edge) + 1) / (incoming.length + 1);
+        const x0 = source.x + source.width * (0.2 + 0.6 * startPort);
+        const x1 = target.x + target.width * (0.2 + 0.6 * endPort);
+        const y0 = source.y + source.height;
+        const y1 = target.y - margin;
+        const middle = (y0 + y1) / 2;
+        const dashed = from === "noiseTime" && to === "velocity";
+        if (y1 < y0) {
+          return { edge, points: [[source.x + source.width, source.y + source.height / 2], [target.x - margin, target.y + target.height / 2]] };
+        }
+        if (typeof route === "number") {
+          const offset = (startPort - 0.5) * gap * 0.5;
+          const rail = route * (columnWidth + gap) - gap / 2 + offset;
+          return { edge, dashed, points: [[x0, y0], [x0, y0 + 8], [rail, y0 + 8], [rail, y1 - 6], [x1, y1 - 6], [x1, y1]] };
+        }
+        return { edge, points: [[x0, y0], [x0, middle], [x1, middle], [x1, y1]] };
+      }
+
+      paintEdges(timestamp) {
+        if (!this.paths) return;
+        const ctx = this.context;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+        const orderedPaths = [...this.paths].sort((a, b) => Number(a.edge.includes(this.active)) - Number(b.edge.includes(this.active)));
+        for (const { edge, dashed, points } of orderedPaths) {
+          const active = edge.includes(this.active);
+          const color = active ? "#aee8d0" : "#749392";
+          const [x, y] = points.at(-1);
+          const [previousX, previousY] = points.at(-2);
+          const angle = Math.atan2(y - previousY, x - previousX);
+          ctx.lineWidth = active ? 2 : 1.15;
+          ctx.lineJoin = "round";
+          ctx.strokeStyle = color;
+          ctx.fillStyle = color;
+          ctx.setLineDash(dashed || edge[2] === "feedback" ? [3, 3] : []);
+          ctx.beginPath();
+          ctx.moveTo(...points[0]);
+          for (const point of points.slice(1)) ctx.lineTo(...point);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x - 5 * Math.cos(angle - Math.PI / 5), y - 5 * Math.sin(angle - Math.PI / 5));
+          ctx.lineTo(x - 5 * Math.cos(angle + Math.PI / 5), y - 5 * Math.sin(angle + Math.PI / 5));
+          ctx.closePath();
+          ctx.fill();
+          if (active && timestamp !== undefined) this.paintPacket(points, timestamp);
+        }
+      }
+
+      paintPacket(points, timestamp) {
+        const segments = points.slice(1).map(([x, y], index) => {
+          const [startX, startY] = points[index];
+          return { x, y, startX, startY, length: Math.hypot(x - startX, y - startY) };
+        });
+        const total = segments.reduce((length, segment) => length + segment.length, 0);
+        let distance = ((timestamp % 1100) / 1100) * total;
+        for (const { x, y, startX, startY, length } of segments) {
+          if (length > 0 && distance <= length) {
+            const part = distance / length;
+            this.context.beginPath();
+            this.context.arc(startX + (x - startX) * part, startY + (y - startY) * part, 2.8, 0, 2 * Math.PI);
+            this.context.fill();
+            return;
+          }
+          distance -= length;
+        }
+      }
+    }
+
+    new FlowExplorer();
+  </script>
+</body>
+</html>
