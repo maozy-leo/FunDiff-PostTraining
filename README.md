@@ -1,140 +1,26 @@
-# FunDiff: Diffusion Models over Function Spaces for Physics-Informed Generative Modeling
+# FunDiff · Burgers 方程条件重建
 
-**Authors:** Sifan Wang*, Zehao Dou*, Siming Shan, Tongrui Liu, Lu Lu  
-*Equal contribution  
+本仓库基于 Sifan Wang 等人的 FunDiff，将 Burgers 方程条件重建实验从 JAX/Flax 重构为 PyTorch。保留了带 PDE 约束和无 PDE 约束的两组 FunDiff，以及原项目的 Burgers 对照模型。网格扩散基线的去噪网络设计源自 FlaxDiff。[FunDiff 原始代码](https://github.com/sifanexisted/fundiff/tree/72942febcb155031f19306661164506bda3ae3cb) · [FlaxDiff](https://github.com/AshishKumar4/FlaxDiff)
 
-**Affiliation:** Yale University
+## 仓库结构
 
-[//]: # ()
-[//]: # (![FunDiff Pipeline]&#40;figures/pipline.png&#41;)
+```text
+fundiff/
+├── models/
+│   ├── coordinate.py      # FunDiff 的函数自编码器、条件 DiT，以及 CViT 共用的坐标模型
+│   ├── regression.py      # FNO、U-Net、ConvNeXt U-Net、ViT
+│   ├── operators.py       # AViT、DPOT
+│   ├── grid_diffusion.py  # 条件与无条件 DDPM 去噪网络
+│   └── factory.py         # 模型配置与构建
+├── data.py                # Burgers 数据读取、划分和降采样
+├── physics.py             # 时空导数与 Burgers 方程残差
+├── training.py            # 训练与微调
+├── checkpoints.py         # 权重保存、恢复与 FAE/DiT 配对
+├── sampling.py            # 潜空间和网格扩散采样
+├── inference.py           # 从粗观测重建解场
+├── evaluation.py          # 重建指标与可视化
+└── __main__.py            # 训练和评估入口
 
-[//]: # (<img src="figures/pipline.png" alt="FunDiff Pipeline" width="800" />)
-
-
-## Requirements
-
-This work is implemented using JAX and Flax. Please ensure you have the latest versions of these libraries installed.
-
-## Installation
-
-To install the FunDiff package, clone the repository and install:
-
-```bash
-git clone https://github.com/sifanexisted/fundiff.git
-cd fundiff
-pip install -e .
+burger_data.mat            # 本地实验数据
+requirement.txt            # Python 依赖
 ```
-
-## Dataset
-
-Training datasets are available for download at [dataset link](https://drive.google.com/drive/folders/1GX5uG_3R-yfuP9nMIk0v7ChuEytYwYPW?usp=drive_link). Download and extract the datasets to the appropriate directory and change the data path accordinly in config files before training.
-
-## Training Pipeline
-
-
-![FunDiff Pipeline](figures/step1.png)
-![FunDiff Pipeline](figures/step2.png)
-
-FunDiff employs a two-stage training procedure:
-
-1. **Training Function Autoencoder**: Maps functions to a latent representation 
-2. **Training Latent Diffusion Model**: Learns the diffusion process in the latent space via rectified flow
-
-
-
-### Example: Burgers flow reconstruction
-
-Navigate to the Kolmogorov flow example directory:
-
-```bash
-cd examples/burgers/diffusion
-```
-
-#### Step 1: Train Function Autoencoder with PDE constraints
-
-```bash
-python main.py --config=configs/autoencoder.py:fae --config.training.use_pde=True
-```
-
-This stage learns to encode physical functions into a compact latent representation while preserving essential structural information.
-
-#### Step 2: Train Latent Diffusion Model
-
-```bash
-python main.py --config=configs/diffusion.py:fae,dit --config.training.use_pde=True
-```
-
-This stage trains the diffusion model to generate new samples in the learned latent space.
-
-### Train other baselines
-
-Go to the `baselines` directory:
-
-```bash
-bash cd examples/burgers/baselines
-```
-
-Run the following commands to train other baselines (e.g. FNO, Unet, ViT): 
-
-```bash 
-python main.py --config=configs/base.py:fno
-```
-
-
-## Evaluation
-
-![FunDiff Pipeline](figures/step3.png)
-
-To evaluate the trained FunDiff model and generate new samples, please check our jupyter notebooks for each example.
-
-
-<!-- ## Configuration
-
-The training and evaluation processes are controlled through configuration files located in the `configs/` directory. Key parameters include:
-
-- **fae**: Function autoencoder configuration
-- **dit**: Diffusion transformer configuration
-
-Modify these configurations to adjust model architecture, training hyperparameters, and evaluation settings. -->
-
-## Repository Structure
-
-```
-FunDiff/
-├── function_diffusion/         # source code of function diffusion implementation
-├── burgers/                    # Burgers equation examples
-├── damp_sine/                  # Damped sine wave examples
-├── figures/                    # pipline figure
-├── kf_generation/              # Kolmogorov flow generation
-├── kf_reconstruction/          # Kolmogorov flow reconstruction
-├── linear_elasticity/          # Linear elasticity problems
-├── turbulence_mass_transfer/   # Turbulence and mass transfer examples
-├── requirements.txt            # Python dependencies
-└── setup.py                    # Package installation script
-```
-
-## Citation
-
-If you use **FunDiff** in your research, please cite:
-
-```bibtex
-@article{wang2026fundiff,
-  title={Fundiff: Diffusion models over function spaces for physics-informed generative modeling},
-  author={Wang, Sifan and Dou, Zehao and Shan, Siming and Liu, Tong-Rui and Lu, Lu},
-  journal={Nature Communications},
-  year={2026},
-  publisher={Nature Publishing Group UK London}
-}
-```
-
-We also provide an extension of this framework to complex geometries. See [GeoFunflow](https://arxiv.org/abs/2509.24117),
-```bibtex
-@article{wang2025geofunflow,
-  title={GeoFunFlow: Geometric Function Flow Matching for Inverse Operator Learning over Complex Geometries},
-  author={Wang, Sifan and Wu, Zhikai and van Dijk, David and Lu, Lu},
-  journal={arXiv preprint arXiv:2509.24117},
-  year={2025}
-}
-```
-
-
