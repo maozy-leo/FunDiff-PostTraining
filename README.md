@@ -48,3 +48,15 @@ Pass `--keep-all-checkpoints` to retain each save in a numbered file such as
 `runs/fae.pt.checkpoints/step-000001000.pt`. To resume the same history, pass its
 latest numbered file to `--resume` and reuse the original `--output` and
 `--keep-all-checkpoints` options.
+
+## PDE training stability
+
+On PyTorch 2.12.1, Burgers training with `--pde` stopped at the gradient check
+even though the loss was finite. Backpropagating through the spatial second
+derivative $u_{xx}$ requires third-order derivatives of the decoder activation.
+The native tanh-approximate GELU backward can overflow in `cosh` and produce
+NaN gradients. [PyTorch implementation](https://github.com/pytorch/pytorch/blob/v2.12.1/torch/csrc/autograd/FunctionsManual.cpp#L3221-L3250)
+
+The PDE-enabled coordinate decoder now evaluates the same GELU formula using
+`torch.tanh` directly, which avoids the overflowing backward path. Existing
+checkpoints can resume with their saved model weights and optimizer state.

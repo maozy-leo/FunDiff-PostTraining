@@ -1,6 +1,7 @@
 """Coordinate autoencoders and the latent flow. Fields use [B, 1, T, X]."""
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import torch
@@ -40,6 +41,24 @@ def position_grid(side: int, width: int) -> Tensor:
 
 def gelu() -> nn.GELU:
     return nn.GELU(approximate="tanh")
+
+
+class TanhGELU(nn.Module):
+    """Tanh-approximate GELU used for higher-order coordinate derivatives."""
+
+    def forward(self, inputs: Tensor) -> Tensor:
+        """Apply the tanh GELU formula elementwise.
+
+        Args:
+            inputs: Floating-point activations of any shape.
+
+        Returns:
+            GELU activations with the input shape and dtype.
+        """
+        inner = math.sqrt(2.0 / math.pi) * (inputs + 0.044715 * inputs.pow(3))
+        # Keep autograd on the bounded tanh expression. Native tanh GELU's
+        # double backward differentiates through 1 / cosh(inner), which can overflow.
+        return 0.5 * inputs * (1.0 + torch.tanh(inner))
 
 
 class Attention(nn.Module):
@@ -86,6 +105,8 @@ class TokenBlock(nn.Module):
         heads: int,
         expansion: int = 2,
         cross: bool = False,
+        *,
+        activation: Callable[[], nn.Module] = gelu,
     ) -> None:
         super().__init__()
         self.query_norm = nn.LayerNorm(width, eps=1e-5)
@@ -93,7 +114,9 @@ class TokenBlock(nn.Module):
         self.attention = Attention(width, heads)
         self.post_norm = nn.LayerNorm(width, eps=1e-5)
         self.mlp = nn.Sequential(
-            nn.Linear(width, expansion * width), gelu(), nn.Linear(expansion * width, width)
+            nn.Linear(width, expansion * width),
+            activation(),
+            nn.Linear(expansion * width, width),
         )
 
     def forward(self, tokens: Tensor, context: Tensor | None = None) -> Tensor:
@@ -180,20 +203,31 @@ class FieldEncoder(nn.Module):
 class FieldDecoder(nn.Module):
     """Evaluate a continuous scalar field from a latent and (time, position) pairs."""
 
-    def __init__(self, config: FieldConfig) -> None:
+    def __init__(
+        self,
+        config: FieldConfig,
+        *,
+        activation: Callable[[], nn.Module] = gelu,
+    ) -> None:
         super().__init__()
         width = config.width
         self.frequencies = nn.Parameter(torch.randn(2, width // 2) * config.frequency)
         self.project = nn.Linear(width, width)
         self.blocks = nn.ModuleList(
-            TokenBlock(width, config.heads, cross=True) for _ in range(config.decoder_depth)
+            TokenBlock(
+                width,
+                config.heads,
+                cross=True,
+                activation=activation,
+            )
+            for _ in range(config.decoder_depth)
         )
         self.norm = nn.LayerNorm(width)
         self.output = nn.Sequential(
             nn.Linear(width, width),
-            gelu(),
+            activation(),
             nn.Linear(width, width),
-            gelu(),
+            activation(),
             nn.Linear(width, 1),
         )
 
@@ -212,10 +246,16 @@ class FieldDecoder(nn.Module):
 class Autoencoder(nn.Module):
     """Pair the field encoder and decoder in one checkpoint."""
 
-    def __init__(self, config: FieldConfig, use_slots: bool = True) -> None:
+    def __init__(
+        self,
+        config: FieldConfig,
+        use_slots: bool = True,
+        *,
+        use_pde: bool = False,
+    ) -> None:
         super().__init__()
         self.encoder = FieldEncoder(config, use_slots)
-        self.decoder = FieldDecoder(config)
+        self.decoder = FieldDecoder(config, activation=TanhGELU if use_pde else gelu)
 
     def forward(self, field: Tensor, coords: Tensor) -> Tensor:
         """Evaluate input fields [B,1,T,X] at coordinates, returning [B,Q]."""

@@ -105,9 +105,9 @@ def build_model(spec: ModelSpec) -> nn.Module:
     small = spec.profile == "smoke"
     config = spec.field_config()
     constructors = {
-        "fae": lambda: Autoencoder(config),
+        "fae": lambda: Autoencoder(config, use_pde=spec.use_pde),
         "dit": lambda: DiT(config),
-        "cvit": lambda: Autoencoder(config, use_slots=False),
+        "cvit": lambda: Autoencoder(config, use_slots=False, use_pde=spec.use_pde),
         "vit": lambda: ViT(config),
         "fno": lambda: FNO(4, 3, 1) if small else FNO(),
         "unet": lambda: UNet(2 if small else 32),
