@@ -16,3 +16,4 @@ runs/
 *.pth
 *.ckpt
 *.checkpoints/
+.vscode/
