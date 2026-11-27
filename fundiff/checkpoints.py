@@ -20,14 +20,50 @@ def fingerprint(path: Path) -> str:
     return digest.hexdigest()
 
 
-def save_atomic(payload: dict, path: Path) -> None:
-    """Write model and optimizer state together and atomically replace the destination."""
+def checkpoint_history(output: Path, resume: Path | None) -> Path:
+    """Select the history directory and guard against mixing training runs.
+
+    Args:
+        output: Base checkpoint path supplied to the training command.
+        resume: Checkpoint to resume from, if any.
+
+    Returns:
+        Directory for the numbered checkpoints.
+
+    Raises:
+        FileExistsError: If existing history requires resuming from its latest file.
+    """
+    directory = output.with_name(f"{output.name}.checkpoints")
+    latest = max(directory.glob("step-*.pt"), default=None)
+    if latest is not None and (resume is None or resume.resolve() != latest.resolve()):
+        raise FileExistsError(
+            f"Checkpoint history already exists at {directory}. "
+            f"Resume from {latest} or use a new --output."
+        )
+    return directory
+
+
+def save_atomic(payload: dict, path: Path, *, should_replace: bool = True) -> None:
+    """Publish a complete checkpoint atomically.
+
+    Args:
+        payload: Model, optimizer, and run state to serialize.
+        path: Path to publish once serialization is complete.
+        should_replace: Whether to replace an existing checkpoint at path.
+
+    Raises:
+        FileExistsError: If path already exists and should_replace is false.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     with NamedTemporaryFile(dir=path.parent, delete=False) as handle:
         temporary = Path(handle.name)
     try:
         torch.save(payload, temporary)
-        os.replace(temporary, path)
+        if should_replace:
+            os.replace(temporary, path)
+        else:
+            # Link on the same filesystem to publish without overwriting an archive.
+            os.link(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
 

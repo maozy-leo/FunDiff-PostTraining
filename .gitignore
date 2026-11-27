@@ -8,3 +8,11 @@ dist/
 .DS_Store
 *.mat
 runs/
+/.conda-env/
+*.train.log
+/.venv/
+/venv/
+*.pt
+*.pth
+*.ckpt
+*.checkpoints/

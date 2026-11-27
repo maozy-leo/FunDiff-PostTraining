@@ -8,7 +8,7 @@ import torch
 from .data import DEFAULT_DATA
 from .evaluation import evaluate
 from .models.factory import METHODS
-from .training import train
+from .training import DEFAULT_LOG_EVERY, train
 
 
 def main() -> None:
@@ -35,6 +35,17 @@ def main() -> None:
     training.add_argument("--batch-size", type=int)
     training.add_argument("--steps", type=int, default=100000)
     training.add_argument("--save-every", type=int, default=1000)
+    training.add_argument(
+        "--keep-all-checkpoints",
+        action="store_true",
+        help="Write each checkpoint to a numbered file under <output>.checkpoints.",
+    )
+    training.add_argument(
+        "--log-every",
+        type=int,
+        default=DEFAULT_LOG_EVERY,
+        help="Report training progress every N steps (default: %(default)s).",
+    )
     training.add_argument("--queries", type=int, default=4096)
     training.add_argument("--workers", type=int, default=0)
     training.add_argument("--warmup", type=int, default=2000)

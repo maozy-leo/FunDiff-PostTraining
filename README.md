@@ -27,3 +27,24 @@ fundiff/
 burger_data.mat              # Local experiment dataset
 requirement.txt              # Python dependencies
 ```
+
+## Training logs
+
+Training writes timestamped events to the terminal and to `<output>.train.log`.
+Each progress report includes the step, epoch, loss, learning rate, throughput,
+elapsed time, and estimated time remaining. CUDA runs also report device memory,
+and include GPU utilization and temperature when `nvidia-smi` is available.
+Logs include checkpoint saves, interruptions, and errors. Resuming with the same
+output appends to its log. In distributed training, rank zero reports progress
+and metrics for its device.
+
+```bash
+python -m fundiff train fae --output runs/fae.pt --log-every 25
+# In a second terminal:
+tail -f runs/fae.pt.train.log
+```
+
+Pass `--keep-all-checkpoints` to retain each save in a numbered file such as
+`runs/fae.pt.checkpoints/step-000001000.pt`. To resume the same history, pass its
+latest numbered file to `--resume` and reuse the original `--output` and
+`--keep-all-checkpoints` options.
