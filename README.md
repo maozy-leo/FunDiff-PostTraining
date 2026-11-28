@@ -2,6 +2,8 @@
 
 This repository ports the conditional Burgers reconstruction experiments from Sifan Wang et al.'s FunDiff from JAX/Flax to PyTorch. It includes FunDiff variants with and without a PDE loss, along with the original Burgers baselines. The grid-diffusion denoisers follow the FlaxDiff design. [Original FunDiff code](https://github.com/sifanexisted/fundiff/tree/72942febcb155031f19306661164506bda3ae3cb) · [FlaxDiff](https://github.com/AshishKumar4/FlaxDiff)
 
+It also includes physics-informed DiT post-training with partial fine-tuning, LoRA, and conditional one-step distillation. [Post-training design](POST_TRAINING.md) · [Commands and evaluation protocol](post-training/README.md)
+
 Open [the architecture guide](architecture.html) in a browser to explore tensor shapes, the FAE and DiT internals, the training sequence, and the `paper` and `smoke` configurations. The guide is a self-contained HTML file.
 
 ## Repository layout
@@ -24,9 +26,27 @@ fundiff/
 ├── evaluation.py            # Reconstruction metrics and plots
 └── __main__.py              # Training and evaluation CLI
 
+POST_TRAINING.md             # Objectives and experiment design
+post-training/
+├── finetune/                # Endpoint PDE loss with partial updates or LoRA
+├── distill/                 # Teacher caching, one-step distillation, and inference
+├── evaluate.py              # Paired evaluation against the teacher
+└── README.md                # Post-training commands
+
 burger_data.mat              # Local experiment dataset
 requirement.txt              # Python dependencies
+runs/                        # Local checkpoints, logs, and evaluation outputs
 ```
+
+## Post-training
+
+The `partial` and `lora` methods optimize the PDE residual after multi-step DiT sampling. One-step distillation trains a student on cached teacher endpoints and supports a second stage with a PDE loss. All three methods use the frozen FAE paired with the starting DiT checkpoint. The evaluation script compares reconstructions on the same observations and noise draws. [Post-training commands](post-training/README.md)
+
+## Local data and experiment outputs
+
+Place the Burgers dataset at `burger_data.mat` and use `runs/` for experiment outputs. The local server snapshot uses `runs/fun-diff-runs/<variant>/`, with `fae/` and `dit/` subdirectories for `with-pde` and `without-pde`. Each contains its final numbered checkpoint, training logs, and evaluation files.
+
+Git ignores `runs/`, including its local `README.md`. Keep checkpoints, datasets, and evaluation artifacts in local storage when sharing the code repository.
 
 ## Training logs
 
